@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor Solar en Tiempo Real - Palomeque HEMS</title>
+    <meta name="description"
+        content="Gemelo Digital para Gestión Energética Residencial - Sistema de monitorización fotovoltaica">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <!-- Onboarding Wizard Modal -->
+    <div class="modal-overlay" id="onboardingModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <button type="button" class="modal-close-btn" id="closeWizardBtn" title="Cerrar sin cambios">✕</button>
+                <h2>⚡ Configuración Inicial</h2>
+                <p>Configura tu instalación fotovoltaica</p>
+            </div>
+
+            <!-- Step Indicator -->
+            <div class="step-indicator">
+                <div class="step active" data-step="1"><span>1</span> Ubicación</div>
+                <div class="step" data-step="2"><span>2</span> Potencia FV</div>
+                <div class="step" data-step="3"><span>3</span> Batería</div>
+                <div class="step" data-step="4"><span>4</span> Consumo</div>
+                <div class="step" data-step="5"><span>5</span> Aparatos</div>
+            </div>
+
+            <!-- Step 1: Location -->
+            <div class="wizard-step active" id="step1">
+                <h3>📍 Ubicación de las placas solares</h3>
+                <p class="step-description">Introduce las coordenadas o busca tu ubicación</p>
+
+                <div class="form-group">
+                    <label for="locationSearch">🔍 Buscar ubicación</label>
+                    <div class="search-input-group">
+                        <input type="text" id="locationSearch" placeholder="Ej: Palomeque, Toledo, España"
+                            class="form-input">
+                        <button type="button" id="searchLocationBtn" class="btn-search">Buscar</button>
+                    </div>
+                </div>
+
+                <div class="form-divider"><span>o introduce coordenadas</span></div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="inputLat">Latitud</label>
+                        <input type="number" id="inputLat" step="0.001" placeholder="40.133" class="form-input"
+                            value="40.133">
+                    </div>
+                    <div class="form-group">
+                        <label for="inputLon">Longitud</label>
+                        <input type="number" id="inputLon" step="0.001" placeholder="-3.974" class="form-input"
+                            value="-3.974">
+                    </div>
+                </div>
+
+                <div class="location-preview" id="locationPreview">
+                    <span class="preview-icon">📍</span>
+                    <span id="previewLocation">Palomeque, Toledo</span>
+                </div>
+            </div>
+
+            <!-- Step 2: PV Power -->
+            <div class="wizard-step" id="step2">
+                <h3>☀️ Potencia instalada</h3>
+                <p class="step-description">Indica la potencia pico de tu instalación fotovoltaica</p>
+
+                <div class="form-group">
+                    <label for="inputPower">Potencia instalada (kWp)</label>
+                    <input type="number" id="inputPower" step="0.1" min="0.5" max="50" placeholder="4.0"
+                        class="form-input large" value="4.0">
+                    <span class="input-hint">Ejemplo: 8 módulos × 500W = 4.0 kWp</span>
+                </div>
+
+                <div class="quick-select">
+                    <span class="quick-label">Configuraciones típicas:</span>
+                    <button type="button" class="quick-btn" data-power="2.0">2 kWp</button>
+                    <button type="button" class="quick-btn" data-power="3.0">3 kWp</button>
+                    <button type="button" class="quick-btn active" data-power="4.0">4 kWp</button>
+                    <button type="button" class="quick-btn" data-power="5.0">5 kWp</button>
+                    <button type="button" class="quick-btn" data-power="6.0">6 kWp</button>
+                </div>
+            </div>
+
+            <!-- Step 3: Battery -->
+            <div class="wizard-step" id="step3">
+                <h3>🔋 Batería de almacenamiento</h3>
+                <p class="step-description">¿Tienes un sistema de batería instalado?</p>
+
+                <div class="toggle-group">
+                    <label class="toggle-label">
+                        <input type="checkbox" id="hasBattery" checked>
+                        <span class="toggle-switch"></span>
+                        <span class="toggle-text">Tengo batería instalada</span>
+                    </label>
+                </div>
+
+                <div class="battery-config" id="batteryConfig">
+                    <div class="form-group">
+                        <label for="inputBattery">Capacidad de batería (kWh)</label>
+                        <input type="number" id="inputBattery" step="0.5" min="1" max="50" placeholder="5.0"
+                            class="form-input large" value="5.0">
+                    </div>
+
+                    <div class="quick-select">
+                        <span class="quick-label">Capacidades típicas:</span>
+                        <button type="button" class="quick-btn" data-battery="2.5">2.5 kWh</button>
+                        <button type="button" class="quick-btn active" data-battery="5.0">5 kWh</button>
+                        <button type="button" class="quick-btn" data-battery="10.0">10 kWh</button>
+                        <button type="button" class="quick-btn" data-battery="15.0">15 kWh</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4: Base Consumption -->
+            <div class="wizard-step" id="step4">
+                <h3>🏠 Consumo base de la vivienda</h3>
+                <p class="step-description">Consumo mínimo constante (standby, frigorífico, router, etc.)</p>
+
+                <div class="form-group">
+                    <label for="inputBaseConsumption">Consumo base (kW)</label>
+                    <input type="number" id="inputBaseConsumption" step="0.1" min="0.1" max="5" placeholder="1.2"
+                        class="form-input large" value="1.2">
+                    <span class="input-hint">Típico: 0.3 - 0.5 kW (standby), 1.0 - 1.5 kW (con frigorífico
+                        activo)</span>
+                </div>
+
+                <div class="quick-select">
+                    <span class="quick-label">Valores típicos:</span>
+                    <button type="button" class="quick-btn" data-consumption="0.3">0.3 kW</button>
+                    <button type="button" class="quick-btn" data-consumption="0.5">0.5 kW</button>
+                    <button type="button" class="quick-btn" data-consumption="0.8">0.8 kW</button>
+                    <button type="button" class="quick-btn active" data-consumption="1.2">1.2 kW</button>
+                </div>
+            </div>
+
+            <!-- Step 5: Appliances -->
+            <div class="wizard-step" id="step5">
+                <h3>🔌 Electrodomésticos adicionales</h3>
+                <p class="step-description">Selecciona los electrodomésticos que deseas monitorizar</p>
+
+                <div class="preset-buttons">
+                    <button type="button" class="preset-btn active" id="presetTypical">
+                        <span class="preset-icon">🏠</span>
+                        <span class="preset-text">Vivienda típica</span>
+                        <span class="preset-desc">4 A/C, lavadora, horno, etc.</span>
+                    </button>
+                    <button type="button" class="preset-btn" id="presetMinimal">
+                        <span class="preset-icon">🌱</span>
+                        <span class="preset-text">Consumo mínimo</span>
+                        <span class="preset-desc">Solo electrodomésticos básicos</span>
+                    </button>
+                    <button type="button" class="preset-btn" id="presetCustom">
+                        <span class="preset-icon">⚙️</span>
+                        <span class="preset-text">Personalizado</span>
+                        <span class="preset-desc">Configura a tu gusto</span>
+                    </button>
+                </div>
+
+                <div class="appliances-config" id="appliancesConfig" style="display: none;">
+                    <div class="appliance-grid">
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="ac1" data-power="1.0" checked>
+                            <span class="appliance-box">❄️ A/C 1 <small>(1.0 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="ac2" data-power="1.0" checked>
+                            <span class="appliance-box">❄️ A/C 2 <small>(1.0 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="ac3" data-power="1.0" checked>
+                            <span class="appliance-box">❄️ A/C 3 <small>(1.0 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="ac4" data-power="1.0" checked>
+                            <span class="appliance-box">❄️ A/C 4 <small>(1.0 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="lavadora" data-power="2.0" checked>
+                            <span class="appliance-box">🧺 Lavadora <small>(2.0 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="lavavajillas" data-power="1.8" checked>
+                            <span class="appliance-box">🍽️ Lavavajillas <small>(1.8 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="horno" data-power="2.5" checked>
+                            <span class="appliance-box">🔥 Horno <small>(2.5 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="plancha" data-power="1.8" checked>
+                            <span class="appliance-box">👕 Plancha <small>(1.8 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="microondas" data-power="1.2" checked>
+                            <span class="appliance-box">📡 Microondas <small>(1.2 kW)</small></span>
+                        </label>
+                        <label class="appliance-check-item">
+                            <input type="checkbox" data-id="secador" data-power="1.5" checked>
+                            <span class="appliance-box">💨 Secador <small>(1.5 kW)</small></span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Buttons -->
+            <div class="wizard-nav">
+                <button type="button" class="btn-nav btn-prev" id="prevBtn" style="visibility: hidden;">
+                    ← Anterior
+                </button>
+                <button type="button" class="btn-nav btn-next" id="nextBtn">
+                    Siguiente →
+                </button>
+                <button type="button" class="btn-nav btn-finish" id="finishBtn" style="display: none;">
+                    ✓ Comenzar monitorización
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <span class="logo-icon">☀️</span>
+                <div class="logo-text">
+                    <h1>Monitor Solar en Tiempo Real</h1>
+                    <p><span id="headerLocationName">Palomeque</span> HEMS • Gemelo Digital</p>
+                </div>
+            </div>
+            <div class="header-status" id="systemStatus">
+                <span class="status-dot"></span>
+                <span>Sistema Activo</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-section">
+                <h3>⚙️ Configuración Temporal</h3>
+                <div class="control-group">
+                    <label for="dateInput">📅 Fecha</label>
+                    <input type="date" id="dateInput" class="control-input">
+                </div>
+                <div class="control-group">
+                    <label for="hourSlider">🕐 Hora: <span id="hourValue">12:00</span></label>
+                    <input type="range" id="hourSlider" min="0" max="23" value="12" class="control-slider">
+                    <div class="slider-labels">
+                        <span>00:00</span>
+                        <span>12:00</span>
+                        <span>23:00</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>🌡️ Temperatura</h3>
+                <div class="control-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="tempManual">
+                        <span class="checkmark"></span>
+                        Temperatura manual
+                    </label>
+                </div>
+                <div class="control-group" id="tempSliderContainer" style="display: none;">
+                    <label for="tempSlider">Temperatura: <span id="tempValue">25</span>°C</label>
+                    <input type="range" id="tempSlider" min="-5" max="45" value="25" class="control-slider">
+                </div>
+                <div class="temp-display" id="tempAutoDisplay">
+                    <span class="temp-icon">🌡️</span>
+                    <span class="temp-value" id="currentTemp">--</span>°C
+                    <span class="temp-label">automática</span>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>🔌 Aparatos Adicionales</h3>
+                <div class="appliances-list" id="appliancesList">
+                    <label class="appliance-item ac-unit">
+                        <input type="checkbox" data-power="1.0" value="ac1">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">❄️ Aire acondicionado 1</span>
+                        <span class="appliance-power">1.0 kW</span>
+                    </label>
+                    <label class="appliance-item ac-unit">
+                        <input type="checkbox" data-power="1.0" value="ac2">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">❄️ Aire acondicionado 2</span>
+                        <span class="appliance-power">1.0 kW</span>
+                    </label>
+                    <label class="appliance-item ac-unit">
+                        <input type="checkbox" data-power="1.0" value="ac3">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">❄️ Aire acondicionado 3</span>
+                        <span class="appliance-power">1.0 kW</span>
+                    </label>
+                    <label class="appliance-item ac-unit">
+                        <input type="checkbox" data-power="1.0" value="ac4">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">❄️ Aire acondicionado 4</span>
+                        <span class="appliance-power">1.0 kW</span>
+                    </label>
+                    <label class="appliance-item">
+                        <input type="checkbox" data-power="2.0" value="lavadora">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">Lavadora</span>
+                        <span class="appliance-power">2.0 kW</span>
+                    </label>
+                    <label class="appliance-item">
+                        <input type="checkbox" data-power="1.8" value="lavavajillas">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">Lavavajillas</span>
+                        <span class="appliance-power">1.8 kW</span>
+                    </label>
+                    <label class="appliance-item">
+                        <input type="checkbox" data-power="2.5" value="horno">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">Horno</span>
+                        <span class="appliance-power">2.5 kW</span>
+                    </label>
+                    <label class="appliance-item">
+                        <input type="checkbox" data-power="1.8" value="plancha">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">Plancha</span>
+                        <span class="appliance-power">1.8 kW</span>
+                    </label>
+                    <label class="appliance-item">
+                        <input type="checkbox" data-power="1.2" value="microondas">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">Microondas</span>
+                        <span class="appliance-power">1.2 kW</span>
+                    </label>
+                    <label class="appliance-item">
+                        <input type="checkbox" data-power="1.5" value="secador">
+                        <span class="appliance-check"></span>
+                        <span class="appliance-name">Secador pelo</span>
+                        <span class="appliance-power">1.5 kW</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="sidebar-section system-info">
+                <h3>📊 Información del Sistema</h3>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <span class="info-label">Módulos FV</span>
+                        <span class="info-value">8 × 500W</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Potencia pico</span>
+                        <span class="info-value">4.0 kWp</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Batería</span>
+                        <span class="info-value">5.0 kWh</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Producción anual</span>
+                        <span class="info-value" id="yearlyProductionValue">--- kWh</span>
+                    </div>
+                </div>
+                <button class="btn-edit-config" id="editConfigBtn">
+                    ⚙️ Editar configuración
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Context Info -->
+            <div class="context-bar">
+                <div class="context-item">
+                    <span class="context-icon">📅</span>
+                    <span id="contextDate">--</span>
+                </div>
+                <div class="context-item">
+                    <span class="context-icon">🕐</span>
+                    <span id="contextTime">--:--</span>
+                </div>
+                <div class="context-item">
+                    <span class="context-icon">🌡️</span>
+                    <span id="contextTemp">--°C</span>
+                </div>
+            </div>
+
+            <!-- Metrics Cards -->
+            <div class="metrics-grid">
+                <!-- Production Card -->
+                <div class="metric-card production">
+                    <div class="metric-header">
+                        <span class="metric-icon">☀️</span>
+                        <span class="metric-title">Producción Solar</span>
+                    </div>
+                    <div class="metric-value">
+                        <span id="productionValue">0.00</span>
+                        <span class="metric-unit">kW</span>
+                    </div>
+                    <div class="metric-progress">
+                        <div class="progress-bar production-bar">
+                            <div class="progress-fill" id="productionProgress" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-label"><span id="productionPercent">0</span>% de <span
+                                id="productionPeakPower">4.0</span> kWp</span>
+                    </div>
+                </div>
+
+                <!-- Consumption Card -->
+                <div class="metric-card consumption">
+                    <div class="metric-header">
+                        <span class="metric-icon">💡</span>
+                        <span class="metric-title">Consumo Total</span>
+                    </div>
+                    <div class="metric-value">
+                        <span id="consumptionValue">0.00</span>
+                        <span class="metric-unit">kW</span>
+                    </div>
+                    <div class="consumption-breakdown">
+                        <span>🏠 Base: <span id="consumptionBase">0.15</span> kW</span>
+                    </div>
+                    <div class="consumption-details" id="consumptionDetails">
+                        <!-- Aparatos activos se generan dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Balance Card -->
+                <div class="metric-card balance" id="balanceCard">
+                    <div class="metric-header">
+                        <span class="metric-icon">⚡</span>
+                        <span class="metric-title">Balance Energético</span>
+                    </div>
+                    <div class="metric-value">
+                        <span id="balanceSign">+</span><span id="balanceValue">0.00</span>
+                        <span class="metric-unit">kW</span>
+                    </div>
+                    <div class="balance-status" id="balanceStatus">
+                        <span class="status-badge surplus">EXCEDENTE</span>
+                    </div>
+                    <div class="balance-economic" id="balanceEconomic">
+                        <!-- Se genera dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Self-sufficiency Card -->
+                <div class="metric-card sufficiency">
+                    <div class="metric-header">
+                        <span class="metric-icon">🔋</span>
+                        <span class="metric-title">Autosuficiencia</span>
+                    </div>
+                    <div class="metric-value">
+                        <span id="sufficiencyValue">100</span>
+                        <span class="metric-unit">%</span>
+                    </div>
+                    <div class="sufficiency-breakdown">
+                        <div class="source-item solar">
+                            <span class="source-dot"></span>
+                            Solar: <span id="solarEnergy">0.00</span> kW
+                        </div>
+                        <div class="source-item battery">
+                            <span class="source-dot"></span>
+                            Batería: <span id="batteryEnergy">0.00</span> kW
+                        </div>
+                        <div class="source-item grid">
+                            <span class="source-dot"></span>
+                            Red: <span id="gridEnergy">0.00</span> kW
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Battery Status Section -->
+            <div class="battery-section">
+                <h2>🔋 Estado de Batería (5 kWh)</h2>
+                <div class="battery-grid">
+                    <!-- Battery Charge Level -->
+                    <div class="battery-card charge-level">
+                        <div class="battery-header">
+                            <span class="battery-icon">🔋</span>
+                            <span class="battery-title">Nivel de Carga</span>
+                        </div>
+                        <div class="battery-value">
+                            <span id="batterySOC">50</span>
+                            <span class="battery-unit">%</span>
+                        </div>
+                        <div class="battery-progress">
+                            <div class="progress-bar battery-bar">
+                                <div class="progress-fill battery-high" id="batteryProgress" style="width: 50%"></div>
+                            </div>
+                            <span class="progress-label"><span id="batteryKwh">2.00</span> kWh disponibles</span>
+                        </div>
+                    </div>
+
+                    <!-- Battery Status -->
+                    <div class="battery-card battery-status">
+                        <div class="battery-header">
+                            <span class="battery-icon" id="batteryStatusIcon">💤</span>
+                            <span class="battery-title">Estado Actual</span>
+                        </div>
+                        <div class="battery-status-content">
+                            <span class="status-badge idle" id="batteryStatusBadge">EN ESPERA</span>
+                            <p class="battery-status-text" id="batteryStatusText">En espera</p>
+                        </div>
+                        <div class="battery-using" id="batteryUsing">
+                            <span class="usage-idle">⏸️ Sin actividad</span>
+                        </div>
+                    </div>
+
+                    <!-- Night Coverage -->
+                    <div class="battery-card night-coverage">
+                        <div class="battery-header">
+                            <span class="battery-icon">🌙</span>
+                            <span class="battery-title">Cobertura Nocturna</span>
+                        </div>
+                        <div class="battery-value">
+                            <span id="nightCoverage">0</span>
+                            <span class="battery-unit">%</span>
+                        </div>
+                        <div class="night-details">
+                            <div class="night-detail-item">
+                                <span>⏱️ Horas cubiertas:</span>
+                                <span id="nightHours">0h de 12h</span>
+                            </div>
+                            <div class="night-detail-item">
+                                <span>💡 Consumo nocturno:</span>
+                                <span id="nightConsumption">0 kWh</span>
+                            </div>
+                        </div>
+                        <div class="night-indicator partial" id="nightCoverageIndicator">
+                            <span>⚠️</span> Calculando...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Section -->
+            <div class="chart-section">
+                <div class="chart-header">
+                    <h2>📈 Perfil Energético 24 Horas</h2>
+                    <div class="chart-legend">
+                        <span class="legend-item production-legend">
+                            <span class="legend-color"></span>
+                            Producción FV
+                        </span>
+                        <span class="legend-item consumption-legend">
+                            <span class="legend-color"></span>
+                            Consumo
+                        </span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="energyChart"></canvas>
+                </div>
+                <div class="chart-stats">
+                    <div class="stat-item">
+                        <span class="stat-icon">⚡</span>
+                        <span class="stat-label">Producción día</span>
+                        <span class="stat-value" id="dailyProduction">0.0 kWh</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-icon">💡</span>
+                        <span class="stat-label">Consumo día</span>
+                        <span class="stat-value" id="dailyConsumption">0.0 kWh</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-icon">📊</span>
+                        <span class="stat-label">Balance día</span>
+                        <span class="stat-value" id="dailyBalance">+0.0 kWh</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-icon">🔋</span>
+                        <span class="stat-label">Autosuficiencia día</span>
+                        <span class="stat-value" id="dailySufficiency">0%</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Decision Panel -->
+            <div class="decision-section">
+                <h2>🎯 Decisión de Encendido</h2>
+                <div class="decision-status" id="decisionStatus">
+                    <div class="decision-icon">✅</div>
+                    <div class="decision-content">
+                        <h3 id="decisionTitle">Estado actual</h3>
+                        <p id="decisionMessage">Calculando...</p>
+                    </div>
+                </div>
+                <div class="decision-recommendations" id="decisionRecommendations">
+                    <!-- Generated by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Economic Panel -->
+            <div class="economic-section">
+                <h2>💰 Impacto Económico (por hora)</h2>
+                <div class="economic-grid">
+                    <div class="economic-card savings">
+                        <div class="economic-icon">💚</div>
+                        <div class="economic-label">Ahorro autoconsumo</div>
+                        <div class="economic-value" id="savingsValue">+0.000 €</div>
+                    </div>
+                    <div class="economic-card income">
+                        <div class="economic-icon">🟠</div>
+                        <div class="economic-label">Ingreso excedentes</div>
+                        <div class="economic-value" id="incomeValue">+0.000 €</div>
+                    </div>
+                    <div class="economic-card cost">
+                        <div class="economic-icon">🔴</div>
+                        <div class="economic-label">Coste red</div>
+                        <div class="economic-value" id="costValue">-0.000 €</div>
+                    </div>
+                    <div class="economic-card total">
+                        <div class="economic-icon">💎</div>
+                        <div class="economic-label">Balance total</div>
+                        <div class="economic-value" id="totalValue">+0.000 €</div>
+                    </div>
+                </div>
+                <div class="economic-projections">
+                    <span>Proyección diaria: <strong id="dailyProjection">0.00 €</strong></span>
+                    <span>Proyección anual: <strong id="yearlyProjection">0.00 €</strong></span>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>Monitor Solar HEMS v1.0 • Trabajo Fin de Grado • <span id="footerLocationName">Palomeque, Toledo</span></p>
+    </footer>
+
+    <script src="app.js?v=5"></script>
+</body>
+
+</html>
